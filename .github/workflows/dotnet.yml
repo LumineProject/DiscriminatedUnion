@@ -1,32 +1,103 @@
 # This workflow will build a .NET project
 # For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-net
 
-name: Publish NuGet
+name: Publish NuGet and GitHub Release
 
 on:
   push:
     tags:
       - 'v*'
 
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without prefix v, example: 1.2.3'
+        required: true
+        type: string
+      publish_to_nuget:
+        description: 'Publish package to NuGet'
+        required: true
+        default: true
+        type: boolean
+      create_github_release:
+        description: 'Create GitHub Release'
+        required: true
+        default: true
+        type: boolean
+
 jobs:
   publish:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-dotnet@v4
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
 
-      - name: Extract version from tag
-        id: version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+      - name: Resolve version
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+            TAG="v${VERSION}"
+          else
+            TAG="${GITHUB_REF#refs/tags/}"
+            VERSION="${TAG#v}"
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          echo "Version: $VERSION"
+          echo "Tag: $TAG"
+
+      - name: Restore
+        run: dotnet restore src/DiscriminatedUnion/DiscriminatedUnion.csproj
 
       - name: Build
-        run: dotnet build -c Release -p:Version=${{ steps.version.outputs.VERSION }}
+        run: >
+          dotnet build src/DiscriminatedUnion/DiscriminatedUnion.csproj
+          -c Release
+          --no-restore
+          -p:Version=${{ steps.meta.outputs.version }}
 
       - name: Pack
-        run: dotnet pack src/DiscriminatedUnion/DiscriminatedUnion.csproj -c Release -p:Version=${{ steps.version.outputs.VERSION }} --no-build -o ./artifacts
+        run: >
+          dotnet pack src/DiscriminatedUnion/DiscriminatedUnion.csproj
+          -c Release
+          --no-build
+          -p:Version=${{ steps.meta.outputs.version }}
+          -p:PackageVersion=${{ steps.meta.outputs.version }}
+          -o ./artifacts
 
       - name: Push to NuGet
-        run: dotnet nuget push ./artifacts/*.nupkg --api-key ${{ secrets.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json --skip-duplicate
+        if: github.event_name == 'push' || github.event.inputs.publish_to_nuget == 'true'
+        run: >
+          dotnet nuget push "./artifacts/*.nupkg"
+          --api-key "${{ secrets.NUGET_API_KEY }}"
+          --source "https://api.nuget.org/v3/index.json"
+          --skip-duplicate
+
+      - name: Create GitHub Release
+        if: github.event_name == 'push' || github.event.inputs.create_github_release == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          target_commitish: ${{ github.sha }}
+          files: |
+            ./artifacts/*.nupkg
+            ./artifacts/*.snupkg
+          fail_on_unmatched_files: false
+          prerelease: ${{ contains(steps.meta.outputs.version, '-') }}

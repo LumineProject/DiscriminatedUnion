@@ -23,11 +23,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\DiscriminatedUnion.Attributes\bin\$(Configuration)\netstandard2.0\DiscriminatedUnion.Attributes.dll" Pack="true" PackagePath="lib\netstandard2.0" Visible="false" />
+    <None Include="..\DiscriminatedUnion.Attributes\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Attributes.dll" Pack="true" PackagePath="lib\netstandard2.0" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\DiscriminatedUnion.Generators\bin\$(Configuration)\netstandard2.0\DiscriminatedUnion.Generators.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
+    <None Include="..\DiscriminatedUnion.Generators\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Generators.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
   </ItemGroup>
 
   <ItemGroup>
