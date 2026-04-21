@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/DiscriminatedUnion.Attributes/DiscriminatedUnion.Attributes.csproj" />
+  <Project Path="src/DiscriminatedUnion.Generators/DiscriminatedUnion.Generators.csproj" />
+  <Project Path="src/DiscriminatedUnion/DiscriminatedUnion.csproj" Id="6541d11a-cf9c-4718-a1cf-c3bc6a46d800" />
+</Solution>

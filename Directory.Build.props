@@ -1,0 +1,18 @@
+<Project>
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+
+    <!-- Общие метаданные пакета -->
+    <Authors>Vertex</Authors>
+    <Company>LumineProject</Company>
+    <Copyright>Copyright © 2026 LumineProject</Copyright>
+    <RepositoryUrl>https://github.com/yourname/DiscriminatedUnion</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageLicenseExpression>GPLv3</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageIcon>icon.png</PackageIcon>
+    <PackageTags>discriminated-union;source-generator;roslyn;du;union;tagged-union</PackageTags>
+  </PropertyGroup>
+</Project>

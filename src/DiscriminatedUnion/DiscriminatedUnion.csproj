@@ -1,0 +1,39 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>Lumine.$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
+    <AssemblyName>Lumine.$(MSBuildProjectName)</AssemblyName>
+    <IsPackable>true</IsPackable>
+    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <PackageId>DiscriminatedUnion</PackageId>
+    <Version>1.0.0</Version>
+    <Description>Zero-allocation discriminated unions for C# via source generation. Unmanaged value types stored in overlapping memory, reference types stored as object. Supports readonly structs, pattern matching, implicit conversions.</Description>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
+    <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DiscriminatedUnion.Attributes\DiscriminatedUnion.Attributes.csproj" />
+    <ProjectReference Include="..\DiscriminatedUnion.Generators\DiscriminatedUnion.Generators.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\DiscriminatedUnion.Attributes\bin\$(Configuration)\netstandard2.0\DiscriminatedUnion.Attributes.dll" Pack="true" PackagePath="lib\netstandard2.0" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\DiscriminatedUnion.Generators\bin\$(Configuration)\netstandard2.0\DiscriminatedUnion.Generators.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\README.md" Pack="true" PackagePath="\" />
+    <None Include="..\..\icon.png" Pack="true" PackagePath="\" Condition="Exists('..\..\icon.png')" />
+    <None Include="..\..\LICENSE" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+</Project>
