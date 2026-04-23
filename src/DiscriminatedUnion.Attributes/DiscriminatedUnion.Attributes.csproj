@@ -6,6 +6,7 @@
     <RootNamespace>Lumine.$(MSBuildProjectName.Replace(" ", "_"))</RootNamespace>
     <AssemblyName>Lumine.$(MSBuildProjectName)</AssemblyName>
     <IsPackable>false</IsPackable>
+    <Version>1.0.2</Version>
   </PropertyGroup>
 
 </Project>

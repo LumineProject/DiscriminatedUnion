@@ -13,7 +13,7 @@ public sealed class UnionGenerator : IIncrementalGenerator {
 		var unions = context.SyntaxProvider
 			.ForAttributeWithMetadataName(
 				"Lumine.DiscriminatedUnion.Attributes.UnionCaseAttribute",
-				predicate: static (node, ct) => node is StructDeclarationSyntax,
+				predicate: static (node, ct) => node is StructDeclarationSyntax or ClassDeclarationSyntax,
 				transform: static (ctx, ct) => UnionAnalyzer.Analyze(ctx, ct))
 			.Where(static m => m.HasValue)
 			.Select(static (m, _) => m!.Value)
@@ -23,7 +23,7 @@ public sealed class UnionGenerator : IIncrementalGenerator {
 		var unitUnions = context.SyntaxProvider
 			.ForAttributeWithMetadataName(
 				"Lumine.DiscriminatedUnion.Attributes.UnionCaseUnitAttribute",
-				predicate: static (node, ct) => node is StructDeclarationSyntax,
+				predicate: static (node, ct) => node is StructDeclarationSyntax or ClassDeclarationSyntax,
 				transform: static (ctx, ct) => UnionAnalyzer.Analyze(ctx, ct))
 			.Where(static m => m.HasValue)
 			.Select(static (m, _) => m!.Value)

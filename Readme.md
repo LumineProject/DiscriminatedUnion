@@ -1,6 +1,6 @@
 # DiscriminatedUnion
 
-`DiscriminatedUnion` — This is a Source Generator for C# that generates discriminated union / tagged union on top of `partial struct`.
+`DiscriminatedUnion` — This is a Source Generator for C# that generates discriminated union / tagged union on top of `partial struct` and `partial class`.
 
 The library allows you to describe a union through attributes, and then automatically obtain:
 
@@ -31,7 +31,7 @@ The main idea of ​​implementation:
 - Support for identical CLR types in different cases:
  - `Width: int`
  - `Height: int`
-- Support for `readonly partial struct`
+- Support for `readonly partial struct` and `partial class`
 - Unit-case support:
  - `Loading`
  - `None`
@@ -399,9 +399,9 @@ This type will be stored via `object` because there is a `string` reference insi
 
 ## Restrictions
 
-### 1. Only `partial struct` needs to be declared
+### 1. Using structures and classes
 
-Support for `class` is not expected in the current version.
+Support for `class` begins with version 1.0.2
 
 ### 2. Case name must be a valid C# identifier.
 
@@ -451,6 +451,10 @@ Generated for him:
 - `FromXxx()`
 - `TryGetXxx()`
 - branches in `Match` / `Switch`
+
+### 5 UnionImmutableAttribute (v1.0.2)
+
+The UnionImmutable attribute makes the type readonly, the type and values ​​cannot be changed
 
 ---
 

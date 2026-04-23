@@ -6,15 +6,20 @@
     <AssemblyName>Lumine.$(MSBuildProjectName)</AssemblyName>
     <IsPackable>true</IsPackable>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <PackageId>DiscriminatedUnion</PackageId>
-    <Version>1.0.0</Version>
+    <PackageId>Lumine.DiscriminatedUnion</PackageId>
+    <Version>1.0.2</Version>
     <Description>Zero-allocation discriminated unions for C# via source generation. Unmanaged value types stored in overlapping memory, reference types stored as object. Supports readonly structs, pattern matching, implicit conversions.</Description>
+    
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <NoWarn>$(NoWarn);NU5128;NU5100</NoWarn>
-    <DevelopmentDependency>true</DevelopmentDependency>
+    <DevelopmentDependency>false</DevelopmentDependency>
+    
     <PackageLicenseExpression>GPL-3.0-only</PackageLicenseExpression>
     <PackageRequireLicenseAcceptance>True</PackageRequireLicenseAcceptance>
+    
+    <RepositoryUrl>https://github.com/LumineProject/DiscriminatedUnion</RepositoryUrl>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
   </PropertyGroup>
 
   <ItemGroup>
@@ -23,11 +28,14 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\DiscriminatedUnion.Attributes\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Attributes.dll" Pack="true" PackagePath="lib\netstandard2.0" Visible="false" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Include="..\DiscriminatedUnion.Generators\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Generators.dll" Pack="true" PackagePath="analyzers\dotnet\cs" Visible="false" />
+    <None Include="..\DiscriminatedUnion.Attributes\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Attributes.dll"
+          Pack="true"
+          PackagePath="lib\netstandard2.0"
+          Visible="true" />
+    <None Include="..\DiscriminatedUnion.Generators\bin\$(Configuration)\netstandard2.0\Lumine.DiscriminatedUnion.Generators.dll"
+          Pack="true"
+          PackagePath="analyzers\dotnet\cs"
+          Visible="false" />
   </ItemGroup>
 
   <ItemGroup>

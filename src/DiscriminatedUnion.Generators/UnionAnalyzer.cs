@@ -14,7 +14,7 @@ namespace Lumine.DiscriminatedUnion.Generators;
 /// Models for analyzed union data. Designed to be cacheable (Equatable).
 /// </summary>
 public enum CaseStorageKind {
-	/// <summary>Value type that is unmanaged — stored in FieldOffset(0) overlay.</summary>
+	/// <summary>Value type that is unmanaged — stored in FieldOffset(0) overlay (struct) or dedicated field (class).</summary>
 	UnmanagedValue,
 
 	/// <summary>Value type containing references — boxed into object field.</summary>
@@ -57,27 +57,36 @@ public readonly struct UnionCaseModel(string name, string fullTypeName, CaseStor
 
 public readonly struct UnionModel(
 	string ns,
+	bool isClass,
 	string typeName,
 	string fullTypeName,
 	bool isReadOnlyStruct,
 	string accessibility,
 	ImmutableArray<UnionCaseModel> cases,
-	ImmutableArray<string> containingTypes) : IEquatable<UnionModel> {
+	ImmutableArray<string> containingTypes,
+	bool isSealed,
+	bool isImmutable) : IEquatable<UnionModel> {
 
 	public readonly string Namespace = ns;
+	public readonly bool IsClass = isClass;
 	public readonly string TypeName = typeName;
 	public readonly string FullTypeName = fullTypeName;
 	public readonly bool IsReadOnlyStruct = isReadOnlyStruct;
 	public readonly string Accessibility = accessibility;
 	public readonly ImmutableArray<UnionCaseModel> Cases = cases;
 	public readonly ImmutableArray<string> ContainingTypes = containingTypes; // for nested types
+	public readonly bool IsSealed = isSealed;
+	public readonly bool IsImmutable = isImmutable;
 
 	public bool Equals(UnionModel other)
 		=> Namespace == other.Namespace
+		&& IsClass == other.IsClass
 		&& TypeName == other.TypeName
 		&& FullTypeName == other.FullTypeName
 		&& IsReadOnlyStruct == other.IsReadOnlyStruct
 		&& Accessibility == other.Accessibility
+		&& IsSealed == other.IsSealed
+		&& IsImmutable == other.IsImmutable
 		&& Cases.SequenceEqual(other.Cases)
 		&& ContainingTypes.SequenceEqual(other.ContainingTypes);
 
@@ -87,7 +96,10 @@ public readonly struct UnionModel(
 			int h = 17;
 			h = h * 31 + (Namespace?.GetHashCode() ?? 0);
 			h = h * 31 + (TypeName?.GetHashCode() ?? 0);
+			h = h * 31 + IsClass.GetHashCode();
 			h = h * 31 + IsReadOnlyStruct.GetHashCode();
+			h = h * 31 + IsSealed.GetHashCode();
+			h = h * 31 + IsImmutable.GetHashCode();
 			foreach (var c in Cases) h = h * 31 + c.GetHashCode();
 			return h;
 		}
@@ -100,19 +112,25 @@ public readonly struct UnionModel(
 public static class UnionAnalyzer {
 	private const string UnionCaseAttributeName = "Lumine.DiscriminatedUnion.Attributes.UnionCaseAttribute";
 	private const string UnionCaseUnitAttributeName = "Lumine.DiscriminatedUnion.Attributes.UnionCaseUnitAttribute";
+	private const string UnionImmutableAttributeName = "Lumine.DiscriminatedUnion.Attributes.UnionImmutableAttribute";
 
 	public static bool IsUnionCandidate(SyntaxNode node) {
-		return node is StructDeclarationSyntax sds
-			&& sds.Modifiers.Any(SyntaxKind.PartialKeyword)
-			&& sds.AttributeLists.Count > 0;
+		if (node is StructDeclarationSyntax sds)
+			return sds.Modifiers.Any(SyntaxKind.PartialKeyword) && sds.AttributeLists.Count > 0;
+		if (node is ClassDeclarationSyntax cds)
+			return cds.Modifiers.Any(SyntaxKind.PartialKeyword) && cds.AttributeLists.Count > 0;
+		return false;
 	}
 
 	public static UnionModel? Analyze(GeneratorAttributeSyntaxContext ctx, System.Threading.CancellationToken ct) {
 		if (ctx.TargetSymbol is not INamedTypeSymbol symbol)
 			return null;
 
-		if (symbol.TypeKind != TypeKind.Struct)
+		// Support both structs and classes
+		if (symbol.TypeKind != TypeKind.Struct && symbol.TypeKind != TypeKind.Class)
 			return null;
+
+		bool isClass = symbol.IsReferenceType;
 
 		var cases = ImmutableArray.CreateBuilder<UnionCaseModel>();
 
@@ -138,7 +156,7 @@ public static class UnionAnalyzer {
 						isReadOnly = b;
 				}
 
-				var storageKind = ClassifyStorage(typeSymbol);
+				var storageKind = ClassifyStorage(typeSymbol, isClass);
 				var fullTypeName = typeSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 				int sizeHint = EstimateSize(typeSymbol);
 
@@ -159,7 +177,7 @@ public static class UnionAnalyzer {
 		if (cases.Count == 0)
 			return null;
 
-		bool isReadOnlyStruct = symbol.IsReadOnly;
+		bool isReadOnlyStruct = !isClass && symbol.IsReadOnly;
 
 		string ns = symbol.ContainingNamespace.IsGlobalNamespace
 			? ""
@@ -174,6 +192,16 @@ public static class UnionAnalyzer {
 			Accessibility.ProtectedAndInternal => "private protected",
 			_ => "internal"
 		};
+
+		bool isImmutable = false;
+		foreach (var attr in symbol.GetAttributes()) {
+			if (attr.AttributeClass?.ToDisplayString() == UnionImmutableAttributeName) {
+				isImmutable = true;
+				break;
+			}
+		}
+
+		bool isSealed = symbol.IsSealed;
 
 		// Handle nested types
 		var containingTypes = ImmutableArray.CreateBuilder<string>();
@@ -198,20 +226,27 @@ public static class UnionAnalyzer {
 
 		return new UnionModel(
 			ns,
+			isClass,
 			symbol.Name,
 			symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
 			isReadOnlyStruct,
 			accessibility,
 			cases.ToImmutable(),
-			containingTypes.ToImmutable());
+			containingTypes.ToImmutable(),
+			isSealed,
+			isImmutable);
 	}
 
-	private static CaseStorageKind ClassifyStorage(ITypeSymbol type) {
+	private static CaseStorageKind ClassifyStorage(ITypeSymbol type, bool parentIsClass) {
 		if (type.IsReferenceType)
 			return CaseStorageKind.Reference;
 
-		if (type.IsUnmanagedType)
+		if (type.IsUnmanagedType) {
+			// For classes, we can't use StructLayout.Explicit with FieldOffset overlay,
+			// so unmanaged values are stored as dedicated fields (still UnmanagedValue kind,
+			// but the emitter handles them differently).
 			return CaseStorageKind.UnmanagedValue;
+		}
 
 		// Value type but contains references (e.g., struct with string field)
 		return CaseStorageKind.ManagedValue;

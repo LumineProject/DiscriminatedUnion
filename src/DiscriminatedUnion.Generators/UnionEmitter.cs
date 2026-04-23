@@ -28,8 +28,7 @@ public static class UnionEmitter {
 		// Namespace
 		bool hasNamespace = !string.IsNullOrEmpty(model.Namespace);
 		if (hasNamespace) {
-			sb.AppendLine($"namespace {model.Namespace}");
-			sb.AppendLine("{");
+			sb.AppendLine($"namespace {model.Namespace} {{");
 			indent++;
 		}
 
@@ -43,40 +42,38 @@ public static class UnionEmitter {
 		}
 
 		// Struct declaration
-		var readonlyModifier = model.IsReadOnlyStruct ? "readonly " : "";
+		string typeModifiers;
+		if (model.IsClass) {
+			var sealedMod = model.IsSealed ? "sealed " : "";
+			typeModifiers = $"{model.Accessibility} {sealedMod}partial class {model.TypeName}";
+		}
+		else {
+			var readonlyMod = model.IsReadOnlyStruct ? "readonly " : "";
+			typeModifiers = $"{model.Accessibility} {readonlyMod}partial struct {model.TypeName}";
+		}
 		AppendIndent(sb, indent);
-		sb.AppendLine($"{model.Accessibility} {readonlyModifier}partial struct {model.TypeName}");
+		sb.AppendLine(typeModifiers);
 		AppendIndent(sb, indent);
-		sb.AppendLine($"    : global::System.IEquatable<{model.TypeName}>");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine($"    : global::System.IEquatable<{model.TypeName}> {{");
 		indent++;
 
 		EmitTag(sb, indent, model);
-		sb.AppendLine();
-		EmitFields(sb, indent, model);
-		sb.AppendLine();
-		EmitValueUnion(sb, indent, model);
-		sb.AppendLine();
-		EmitTagProperty(sb, indent);
-		sb.AppendLine();
-		EmitIsProperties(sb, indent, model);
-		sb.AppendLine();
-		EmitCaseProperties(sb, indent, model);
-		sb.AppendLine();
-		EmitFactoryMethods(sb, indent, model);
-		sb.AppendLine();
-		EmitImplicitOperators(sb, indent, model);
-		sb.AppendLine();
-		EmitMatch(sb, indent, model);
-		sb.AppendLine();
-		EmitSwitch(sb, indent, model);
-		sb.AppendLine();
-		EmitTryGet(sb, indent, model);
-		sb.AppendLine();
-		EmitEquality(sb, indent, model);
-		sb.AppendLine();
-		EmitToString(sb, indent, model);
+		sb.AppendLine(); EmitFields(sb, indent, model);
+		sb.AppendLine(); EmitValueUnion(sb, indent, model);
+		if (model.IsClass) {
+			sb.AppendLine(); AppendIndent(sb, indent);
+			sb.AppendLine($"private {model.TypeName}() {{ }}");
+		}
+		sb.AppendLine(); EmitTagProperty(sb, indent);
+		sb.AppendLine(); EmitIsProperties(sb, indent, model);
+		sb.AppendLine(); EmitCaseProperties(sb, indent, model);
+		sb.AppendLine(); EmitFactoryMethods(sb, indent, model);
+		sb.AppendLine(); EmitImplicitOperators(sb, indent, model);
+		sb.AppendLine(); EmitMatch(sb, indent, model);
+		sb.AppendLine(); EmitSwitch(sb, indent, model);
+		sb.AppendLine(); EmitTryGet(sb, indent, model);
+		sb.AppendLine(); EmitEquality(sb, indent, model);
+		sb.AppendLine(); EmitToString(sb, indent, model);
 
 		// Close struct
 		indent--;
@@ -105,9 +102,7 @@ public static class UnionEmitter {
 		AppendIndent(sb, indent);
 		sb.AppendLine("/// <summary>Discriminator tag indicating which case is active.</summary>");
 		AppendIndent(sb, indent);
-		sb.AppendLine("public enum UnionTag : byte");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine("public enum UnionTag : byte {");
 
 		AppendIndent(sb, indent + 1);
 		sb.AppendLine("None = 0,");
@@ -125,7 +120,7 @@ public static class UnionEmitter {
 	// FIELDS
 	// ========================================================
 	private static void EmitFields(StringBuilder sb, int indent, UnionModel model) {
-		var ro = model.IsReadOnlyStruct ? "readonly " : "";
+		var ro = (model.IsReadOnlyStruct || model.IsImmutable) ? "readonly " : "";
 
 		AppendIndent(sb, indent);
 		sb.AppendLine($"private {ro}UnionTag _tag;");
@@ -172,9 +167,7 @@ public static class UnionEmitter {
 
 		// НЕ ставим readonly — даже если внешняя структура readonly
 		AppendIndent(sb, indent);
-		sb.AppendLine("private struct ValueUnion");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine("private struct ValueUnion {");
 
 		foreach (var c in model.Cases) {
 			if (c.StorageKind != CaseStorageKind.UnmanagedValue)
@@ -198,9 +191,7 @@ public static class UnionEmitter {
 		AppendIndent(sb, indent);
 		sb.AppendLine("/// <summary>Gets the current discriminator tag.</summary>");
 		AppendIndent(sb, indent);
-		sb.AppendLine("public UnionTag Tag");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine("public UnionTag Tag {");
 		AppendIndent(sb, indent + 1);
 		sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
 		AppendIndent(sb, indent + 1);
@@ -217,9 +208,7 @@ public static class UnionEmitter {
 			AppendIndent(sb, indent);
 			sb.AppendLine($"/// <summary>Returns true if the current case is {c.Name}.</summary>");
 			AppendIndent(sb, indent);
-			sb.AppendLine($"public bool Is{c.Name}");
-			AppendIndent(sb, indent);
-			sb.AppendLine("{");
+			sb.AppendLine($"public bool Is{c.Name} {{");
 			AppendIndent(sb, indent + 1);
 			sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
 			AppendIndent(sb, indent + 1);
@@ -238,22 +227,18 @@ public static class UnionEmitter {
 			if (c.StorageKind == CaseStorageKind.Unit)
 				continue; // Unit cases have no value to get/set
 
-			bool effectiveReadOnly = model.IsReadOnlyStruct || c.IsReadOnly;
+			bool effectiveReadOnly = model.IsReadOnlyStruct || model.IsImmutable || c.IsReadOnly;
 
 			AppendIndent(sb, indent);
 			sb.AppendLine($"/// <summary>Gets{(effectiveReadOnly ? "" : " or sets")} the value for case {c.Name}.</summary>");
 			AppendIndent(sb, indent);
 			sb.AppendLine($"/// <exception cref=\"global::System.InvalidOperationException\">Thrown when the current case is not {c.Name}.</exception>");
 			AppendIndent(sb, indent);
-			sb.AppendLine($"public {c.FullTypeName} {c.Name}");
-			AppendIndent(sb, indent);
-			sb.AppendLine("{");
+			sb.AppendLine($"public {c.FullTypeName} {c.Name} {{");
 
 			// Getter
 			AppendIndent(sb, indent + 1);
-			sb.AppendLine("get");
-			AppendIndent(sb, indent + 1);
-			sb.AppendLine("{");
+			sb.AppendLine("get {");
 			AppendIndent(sb, indent + 2);
 			sb.AppendLine($"if (_tag != UnionTag.{c.Name})");
 			AppendIndent(sb, indent + 3);
@@ -266,9 +251,7 @@ public static class UnionEmitter {
 			// Setter (only if not readonly)
 			if (!effectiveReadOnly) {
 				AppendIndent(sb, indent + 1);
-				sb.AppendLine("set");
-				AppendIndent(sb, indent + 1);
-				sb.AppendLine("{");
+				sb.AppendLine("set {");
 				AppendIndent(sb, indent + 2);
 				sb.AppendLine($"_tag = UnionTag.{c.Name};");
 
@@ -310,13 +293,15 @@ public static class UnionEmitter {
 			AppendIndent(sb, indent);
 			sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
 
+			var createExpr = model.IsClass
+				? $"new {model.TypeName}()"
+				: $"default({model.TypeName})";
+
 			if (c.StorageKind == CaseStorageKind.Unit) {
 				AppendIndent(sb, indent);
-				sb.AppendLine($"public static {model.TypeName} From{c.Name}()");
-				AppendIndent(sb, indent);
-				sb.AppendLine("{");
+				sb.AppendLine($"public static {model.TypeName} From{c.Name}() {{");
 				AppendIndent(sb, indent + 1);
-				sb.AppendLine($"var result = default({model.TypeName});");
+				sb.AppendLine($"var result = {createExpr};");
 				AppendIndent(sb, indent + 1);
 				sb.AppendLine($"global::System.Runtime.CompilerServices.Unsafe.AsRef(in result._tag) = UnionTag.{c.Name};");
 				AppendIndent(sb, indent + 1);
@@ -326,11 +311,9 @@ public static class UnionEmitter {
 			}
 			else {
 				AppendIndent(sb, indent);
-				sb.AppendLine($"public static {model.TypeName} From{c.Name}({c.FullTypeName} value)");
-				AppendIndent(sb, indent);
-				sb.AppendLine("{");
+				sb.AppendLine($"public static {model.TypeName} From{c.Name}({c.FullTypeName} value) {{");
 				AppendIndent(sb, indent + 1);
-				sb.AppendLine($"var result = default({model.TypeName});");
+				sb.AppendLine($"var result = {createExpr};");
 				AppendIndent(sb, indent + 1);
 				sb.AppendLine($"global::System.Runtime.CompilerServices.Unsafe.AsRef(in result._tag) = UnionTag.{c.Name};");
 
@@ -397,14 +380,9 @@ public static class UnionEmitter {
 			else
 				sb.Append($"global::System.Func<{c.FullTypeName}, TResult> on{c.Name}");
 		}
-		sb.AppendLine(")");
-
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine(") {");
 		AppendIndent(sb, indent + 1);
-		sb.AppendLine("switch (_tag)");
-		AppendIndent(sb, indent + 1);
-		sb.AppendLine("{");
+		sb.AppendLine("switch (_tag) {");
 
 		foreach (var c in model.Cases) {
 			AppendIndent(sb, indent + 2);
@@ -444,14 +422,9 @@ public static class UnionEmitter {
 			else
 				sb.Append($"global::System.Action<{c.FullTypeName}> on{c.Name}");
 		}
-		sb.AppendLine(")");
-
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine(") {");
 		AppendIndent(sb, indent + 1);
-		sb.AppendLine("switch (_tag)");
-		AppendIndent(sb, indent + 1);
-		sb.AppendLine("{");
+		sb.AppendLine("switch (_tag) {");
 
 		foreach (var c in model.Cases) {
 			AppendIndent(sb, indent + 2);
@@ -495,13 +468,9 @@ public static class UnionEmitter {
 				AppendIndent(sb, indent);
 				sb.AppendLine("[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
 				AppendIndent(sb, indent);
-				sb.AppendLine($"public bool TryGet{c.Name}(out {c.FullTypeName} value)");
-				AppendIndent(sb, indent);
-				sb.AppendLine("{");
+				sb.AppendLine($"public bool TryGet{c.Name}(out {c.FullTypeName} value) {{");
 				AppendIndent(sb, indent + 1);
-				sb.AppendLine($"if (_tag == UnionTag.{c.Name})");
-				AppendIndent(sb, indent + 1);
-				sb.AppendLine("{");
+				sb.AppendLine($"if (_tag == UnionTag.{c.Name}) {{");
 				AppendIndent(sb, indent + 2);
 				sb.AppendLine($"value = {GetFieldRead(c)};");
 				AppendIndent(sb, indent + 2);
@@ -525,15 +494,22 @@ public static class UnionEmitter {
 	private static void EmitEquality(StringBuilder sb, int indent, UnionModel model) {
 		// IEquatable<T>.Equals
 		AppendIndent(sb, indent);
-		sb.AppendLine($"public bool Equals({model.TypeName} other)");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		if (model.IsClass)
+			sb.AppendLine($"public bool Equals({model.TypeName}? other) {{");
+		else
+			sb.AppendLine($"public bool Equals({model.TypeName} other) {{");
+
+		if (model.IsClass) {
+			AppendIndent(sb, indent + 1);
+			sb.AppendLine("if (other is null) return false;");
+			AppendIndent(sb, indent + 1);
+			sb.AppendLine("if (ReferenceEquals(this, other)) return true;");
+		}
+
 		AppendIndent(sb, indent + 1);
 		sb.AppendLine("if (_tag != other._tag) return false;");
 		AppendIndent(sb, indent + 1);
-		sb.AppendLine("switch (_tag)");
-		AppendIndent(sb, indent + 1);
-		sb.AppendLine("{");
+		sb.AppendLine("switch (_tag) {");
 
 		foreach (var c in model.Cases) {
 			AppendIndent(sb, indent + 2);
@@ -552,7 +528,7 @@ public static class UnionEmitter {
 		}
 
 		AppendIndent(sb, indent + 2);
-		sb.AppendLine("default: return true;"); // Both None
+		sb.AppendLine("default: return true;");
 		AppendIndent(sb, indent + 1);
 		sb.AppendLine("}");
 		AppendIndent(sb, indent);
@@ -564,23 +540,17 @@ public static class UnionEmitter {
 		sb.AppendLine($"public override bool Equals(object? obj) => obj is {model.TypeName} other && Equals(other);");
 		sb.AppendLine();
 
-		// GetHashCode
+		// GetHashCode — без изменений
 		AppendIndent(sb, indent);
-		sb.AppendLine("public override int GetHashCode()");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine("public override int GetHashCode() {");
 		AppendIndent(sb, indent + 1);
-		sb.AppendLine("unchecked");
-		AppendIndent(sb, indent + 1);
-		sb.AppendLine("{");
+		sb.AppendLine("unchecked {");
 		AppendIndent(sb, indent + 2);
 		sb.AppendLine("int hash = 17;");
 		AppendIndent(sb, indent + 2);
 		sb.AppendLine("hash = hash * 31 + (int)_tag;");
 		AppendIndent(sb, indent + 2);
-		sb.AppendLine("switch (_tag)");
-		AppendIndent(sb, indent + 2);
-		sb.AppendLine("{");
+		sb.AppendLine("switch (_tag) {");
 
 		foreach (var c in model.Cases) {
 			AppendIndent(sb, indent + 3);
@@ -606,10 +576,24 @@ public static class UnionEmitter {
 		sb.AppendLine();
 
 		// Operators == and !=
-		AppendIndent(sb, indent);
-		sb.AppendLine($"public static bool operator ==({model.TypeName} left, {model.TypeName} right) => left.Equals(right);");
-		AppendIndent(sb, indent);
-		sb.AppendLine($"public static bool operator !=({model.TypeName} left, {model.TypeName} right) => !left.Equals(right);");
+		if (model.IsClass) {
+			AppendIndent(sb, indent);
+			sb.AppendLine($"public static bool operator ==({model.TypeName}? left, {model.TypeName}? right) {{");
+			AppendIndent(sb, indent + 1);
+			sb.AppendLine("if (left is null) return right is null;");
+			AppendIndent(sb, indent + 1);
+			sb.AppendLine("return left.Equals(right);");
+			AppendIndent(sb, indent);
+			sb.AppendLine("}");
+			AppendIndent(sb, indent);
+			sb.AppendLine($"public static bool operator !=({model.TypeName}? left, {model.TypeName}? right) => !(left == right);");
+		}
+		else {
+			AppendIndent(sb, indent);
+			sb.AppendLine($"public static bool operator ==({model.TypeName} left, {model.TypeName} right) => left.Equals(right);");
+			AppendIndent(sb, indent);
+			sb.AppendLine($"public static bool operator !=({model.TypeName} left, {model.TypeName} right) => !left.Equals(right);");
+		}
 	}
 
 	// ========================================================
@@ -617,13 +601,9 @@ public static class UnionEmitter {
 	// ========================================================
 	private static void EmitToString(StringBuilder sb, int indent, UnionModel model) {
 		AppendIndent(sb, indent);
-		sb.AppendLine("public override string ToString()");
-		AppendIndent(sb, indent);
-		sb.AppendLine("{");
+		sb.AppendLine("public override string ToString() {");
 		AppendIndent(sb, indent + 1);
-		sb.AppendLine("switch (_tag)");
-		AppendIndent(sb, indent + 1);
-		sb.AppendLine("{");
+		sb.AppendLine("switch (_tag) {");
 
 		foreach (var c in model.Cases) {
 			AppendIndent(sb, indent + 2);

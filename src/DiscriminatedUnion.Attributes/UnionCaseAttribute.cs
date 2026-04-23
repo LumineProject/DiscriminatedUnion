@@ -9,7 +9,7 @@ namespace Lumine.DiscriminatedUnion.Attributes;
 /// Marks a partial struct as a discriminated union and defines a case.
 /// Apply multiple times to define all cases.
 /// </summary>
-[AttributeUsage(AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
+[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class UnionCaseAttribute(string name, Type type) : Attribute {
 	/// <summary>
 	/// The name of this union case (used for property/method names).
@@ -30,7 +30,14 @@ public sealed class UnionCaseAttribute(string name, Type type) : Attribute {
 /// <summary>
 /// Marks a case that carries no data (unit case).
 /// </summary>
-[AttributeUsage(AttributeTargets.Struct, AllowMultiple = true, Inherited = false)]
+[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
 public sealed class UnionCaseUnitAttribute(string name) : Attribute {
 	public string Name { get; } = name;
 }
+
+/// <summary>
+/// Marks the union type as immutable. Case properties will not have setters.
+/// Applicable to both structs and classes.
+/// </summary>
+[AttributeUsage(AttributeTargets.Struct | AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+public sealed class UnionImmutableAttribute : Attribute { }
